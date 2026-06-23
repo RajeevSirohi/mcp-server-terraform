@@ -8,10 +8,12 @@
     "mcp-server-terraform": "dist/index.js"
   },
   "scripts": {
-    "build": "tsc && node -e \"import('fs').then(fs => fs.chmodSync('dist/index.js', '755'))\"",
-    "dev": "tsc --watch",
+    "build": "node node_modules/typescript/bin/tsc",
+    "dev": "node node_modules/typescript/bin/tsc --watch",
     "start": "node dist/index.js",
-    "test": "vitest run",
+    "test": "node node_modules/vitest/vitest.mjs run",
+    "build:win": "C:\\Users\\Rajeev\\AppData\\Roaming\\nvm\\v19.2.0\\node.exe node_modules/typescript/bin/tsc",
+    "test:win": "C:\\Users\\Rajeev\\AppData\\Roaming\\nvm\\v19.2.0\\node.exe node_modules/vitest/vitest.mjs run",
     "chat": "npx mcp-chat --server \"node dist/index.js\""
   },
   "dependencies": {

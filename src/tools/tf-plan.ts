@@ -1,7 +1,4 @@
 import { z } from "zod";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { unlinkSync, existsSync } from "node:fs";
 import {
   WorkdirParam,
   WorkspaceParam,
@@ -44,35 +41,33 @@ const InputSchema = z.object({
 
 export async function tfPlan(input: z.infer<typeof InputSchema>) {
   return withWorkspace(input.workdir, input.workspace, () => {
-    const planFile = input.savePlanFile ?? join(tmpdir(), `tfplan-${Date.now()}.bin`);
-    const isTemp = !input.savePlanFile;
-
-    const args = [
+    const baseArgs = [
       "plan",
       "-no-color",
-      "-out", planFile,
       ...buildVarArgs(input.vars),
       ...buildVarFileArgs(input.varFile),
       ...(input.target ? ["-target", input.target] : []),
     ];
 
-    try {
+    if (input.savePlanFile) {
+      // Save binary plan for later exact apply
+      const args = [...baseArgs, "-out", input.savePlanFile];
       const { stdout } = runTerraform({ workdir: input.workdir, args });
       const text = stdout || "No changes. Infrastructure is up-to-date.";
       return {
         content: [
           {
             type: "text" as const,
-            text: isTemp
-              ? text
-              : `${text}\n\nPlan saved to: ${planFile}\nPass this path to tf_apply as planFile to apply exactly these changes.`,
+            text: `${text}\n\nPlan saved to: ${input.savePlanFile}\nPass this path to tf_apply as planFile to apply exactly these changes.`,
           },
         ],
       };
-    } finally {
-      if (isTemp && existsSync(planFile)) {
-        try { unlinkSync(planFile); } catch { /* best-effort cleanup */ }
-      }
     }
+
+    // No plan file — just show the human-readable diff
+    const { stdout } = runTerraform({ workdir: input.workdir, args: baseArgs });
+    return {
+      content: [{ type: "text" as const, text: stdout || "No changes. Infrastructure is up-to-date." }],
+    };
   });
 }
