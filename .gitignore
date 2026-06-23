@@ -1,0 +1,38 @@
+node_modules/
+dist/
+*.js.map
+*.d.ts.map
+
+# Terraform state and local files — never commit these
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Environment / secrets
+.env
+.env.*
+*.tfvars
+!example.tfvars
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+coverage/
