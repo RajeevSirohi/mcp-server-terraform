@@ -8,6 +8,7 @@ import {
 } from "../models/common-parameters.js";
 import { runTerraform, withWorkspace } from "../utils/terraform-runner.js";
 import { buildVarArgs, buildVarFileArgs } from "../security/tf-flags.js";
+import { checkProviderAuth, formatAuthError } from "../utils/provider-auth.js";
 
 export const tfApplySchema = {
   name: "tf_apply",
@@ -51,6 +52,9 @@ const InputSchema = z.object({
 });
 
 export async function tfApply(input: z.infer<typeof InputSchema>) {
+  const authError = formatAuthError(checkProviderAuth(input.workdir));
+  if (authError) return { content: [{ type: "text" as const, text: authError }] };
+
   return withWorkspace(input.workdir, input.workspace, () => {
     // Step 1: preview only
     if (!input.confirmed) {

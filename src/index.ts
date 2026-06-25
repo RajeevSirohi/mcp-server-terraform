@@ -18,11 +18,12 @@ import { tfDestroySchema, tfDestroy } from "./tools/tf-destroy.js";
 import { tfOutputSchema, tfOutput } from "./tools/tf-output.js";
 import { tfStateSchema, tfState } from "./tools/tf-state.js";
 import { tfWorkspaceSchema, tfWorkspace } from "./tools/tf-workspace.js";
-import { TF_DIAGNOSE_PROMPT, getTfDiagnosePrompt } from "./prompts/index.js";
+import { tfPreflightSchema, tfPreflight } from "./tools/tf-preflight.js";
+import { TF_DIAGNOSE_PROMPT, getTfDiagnosePrompt, TF_LOGIN_PROMPT, getTfLoginPrompt } from "./prompts/index.js";
 
 // --- Tool classification ---
 
-const readonlyTools = [tfValidateSchema, tfPlanSchema, tfOutputSchema];
+const readonlyTools = [tfValidateSchema, tfPlanSchema, tfOutputSchema, tfPreflightSchema];
 
 const destructiveTools = [tfApplySchema, tfDestroySchema, tfStateSchema];
 
@@ -90,31 +91,37 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return tfState(input as Parameters<typeof tfState>[0]);
     case "tf_workspace":
       return tfWorkspace(input as Parameters<typeof tfWorkspace>[0]);
+    case "tf_preflight":
+      return tfPreflight(input as Parameters<typeof tfPreflight>[0]);
     default:
       throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
   }
 });
 
 server.setRequestHandler(ListPromptsRequestSchema, async () => ({
-  prompts: [TF_DIAGNOSE_PROMPT],
+  prompts: [TF_DIAGNOSE_PROMPT, TF_LOGIN_PROMPT],
 }));
 
 server.setRequestHandler(GetPromptRequestSchema, async (request) => {
   const { name, arguments: args = {} } = request.params;
-  if (name !== "tf-diagnose") {
-    throw new McpError(ErrorCode.MethodNotFound, `Unknown prompt: ${name}`);
-  }
   const workdir = (args["workdir"] as string) ?? "";
-  const error = args["error"] as string | undefined;
-  return {
-    description: TF_DIAGNOSE_PROMPT.description,
-    messages: [
-      {
-        role: "user",
-        content: { type: "text", text: getTfDiagnosePrompt(workdir, error) },
-      },
-    ],
-  };
+
+  if (name === "tf-login") {
+    return {
+      description: TF_LOGIN_PROMPT.description,
+      messages: [{ role: "user", content: { type: "text", text: getTfLoginPrompt(workdir) } }],
+    };
+  }
+
+  if (name === "tf-diagnose") {
+    const error = args["error"] as string | undefined;
+    return {
+      description: TF_DIAGNOSE_PROMPT.description,
+      messages: [{ role: "user", content: { type: "text", text: getTfDiagnosePrompt(workdir, error) } }],
+    };
+  }
+
+  throw new McpError(ErrorCode.MethodNotFound, `Unknown prompt: ${name}`);
 });
 
 // --- Start ---
