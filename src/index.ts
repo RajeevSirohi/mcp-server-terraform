@@ -19,13 +19,16 @@ import { tfOutputSchema, tfOutput } from "./tools/tf-output.js";
 import { tfStateSchema, tfState } from "./tools/tf-state.js";
 import { tfWorkspaceSchema, tfWorkspace } from "./tools/tf-workspace.js";
 import { tfPreflightSchema, tfPreflight } from "./tools/tf-preflight.js";
+import { tfDriftSchema, tfDrift } from "./tools/tf-drift.js";
+import { tfResourceSchema, tfResource } from "./tools/tf-resource.js";
+import { logOperation } from "./utils/audit-log.js";
 import { TF_DIAGNOSE_PROMPT, getTfDiagnosePrompt, TF_LOGIN_PROMPT, getTfLoginPrompt } from "./prompts/index.js";
 
 // --- Tool classification ---
 
-const readonlyTools = [tfValidateSchema, tfPlanSchema, tfOutputSchema, tfPreflightSchema];
+const readonlyTools = [tfValidateSchema, tfPlanSchema, tfOutputSchema, tfPreflightSchema, tfDriftSchema];
 
-const destructiveTools = [tfApplySchema, tfDestroySchema, tfStateSchema];
+const destructiveTools = [tfApplySchema, tfDestroySchema, tfStateSchema, tfResourceSchema];
 
 const allTools = [
   ...readonlyTools,
@@ -64,16 +67,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
   return { tools };
 });
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: input = {} } = request.params;
-
-  if (!isToolAllowed(name)) {
-    throw new McpError(
-      ErrorCode.InvalidRequest,
-      `Tool '${name}' is not allowed in the current safety mode.`
-    );
-  }
-
+async function dispatchTool(name: string, input: Record<string, unknown>) {
   switch (name) {
     case "tf_init":
       return tfInit(input as Parameters<typeof tfInit>[0]);
@@ -93,8 +87,46 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       return tfWorkspace(input as Parameters<typeof tfWorkspace>[0]);
     case "tf_preflight":
       return tfPreflight(input as Parameters<typeof tfPreflight>[0]);
+    case "tf_drift":
+      return tfDrift(input as Parameters<typeof tfDrift>[0]);
+    case "tf_resource":
+      return tfResource(input as Parameters<typeof tfResource>[0]);
     default:
       throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);
+  }
+}
+
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const { name, arguments: input = {} } = request.params;
+
+  if (!isToolAllowed(name)) {
+    throw new McpError(
+      ErrorCode.InvalidRequest,
+      `Tool '${name}' is not allowed in the current safety mode.`
+    );
+  }
+
+  const started = Date.now();
+  try {
+    const result = await dispatchTool(name, input);
+    logOperation({
+      tool: name,
+      workdir: input["workdir"] as string | undefined,
+      args: input,
+      outcome: "success",
+      durationMs: Date.now() - started,
+    });
+    return result;
+  } catch (err) {
+    logOperation({
+      tool: name,
+      workdir: input["workdir"] as string | undefined,
+      args: input,
+      outcome: "error",
+      error: err instanceof Error ? err.message : String(err),
+      durationMs: Date.now() - started,
+    });
+    throw err;
   }
 });
 

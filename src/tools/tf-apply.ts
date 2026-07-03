@@ -9,6 +9,10 @@ import {
 import { runTerraform, withWorkspace } from "../utils/terraform-runner.js";
 import { buildVarArgs, buildVarFileArgs } from "../security/tf-flags.js";
 import { checkProviderAuth, formatAuthError } from "../utils/provider-auth.js";
+import { analyzePlanFile } from "../utils/plan-analyzer.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { unlinkSync, existsSync } from "node:fs";
 
 export const tfApplySchema = {
   name: "tf_apply",
@@ -56,25 +60,32 @@ export async function tfApply(input: z.infer<typeof InputSchema>) {
   if (authError) return { content: [{ type: "text" as const, text: authError }] };
 
   return withWorkspace(input.workdir, input.workspace, () => {
-    // Step 1: preview only
+    // Step 1: preview only — plan to a temp file so we can attach the
+    // risk/cost summary at the exact moment the user decides to confirm.
     if (!input.confirmed) {
-      const planArgs = [
-        "plan",
-        "-no-color",
-        ...buildVarArgs(input.vars),
-        ...buildVarFileArgs(input.varFile),
-        ...(input.target ? ["-target", input.target] : []),
-      ];
-      const { stdout } = runTerraform({ workdir: input.workdir, args: planArgs });
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: `PLAN PREVIEW (not yet applied):\n\n${stdout || "No changes."}\n\n` +
-              `To apply these changes, call tf_apply again with confirmed=true.`,
-          },
-        ],
-      };
+      const previewFile = join(tmpdir(), `tfplan-preview-${Date.now()}.bin`);
+      try {
+        const planArgs = [
+          "plan",
+          "-no-color",
+          "-out", previewFile,
+          ...buildVarArgs(input.vars),
+          ...buildVarFileArgs(input.varFile),
+          ...(input.target ? ["-target", input.target] : []),
+        ];
+        const { stdout } = runTerraform({ workdir: input.workdir, args: planArgs });
+        const summary = analyzePlanFile(input.workdir, previewFile);
+
+        const parts = [`PLAN PREVIEW (not yet applied):`, "", stdout || "No changes."];
+        if (summary) parts.push("", summary);
+        parts.push("", "To apply these changes, call tf_apply again with confirmed=true.");
+
+        return { content: [{ type: "text" as const, text: parts.join("\n") }] };
+      } finally {
+        if (existsSync(previewFile)) {
+          try { unlinkSync(previewFile); } catch { /* best-effort cleanup */ }
+        }
+      }
     }
 
     // Step 2: apply

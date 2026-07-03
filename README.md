@@ -24,12 +24,47 @@ The server translates these into real `terraform` CLI commands on your machine, 
 |------|-------------|-------------|
 | `tf_init` | Initialize a Terraform working directory | No |
 | `tf_validate` | Validate configuration syntax | No |
-| `tf_plan` | Run a plan and return the diff | No |
+| `tf_plan` | Run a plan and return the diff + risk/cost summary | No |
 | `tf_apply` | Apply changes (requires `confirmed: true`) | Yes |
 | `tf_destroy` | Destroy infrastructure (requires `confirmed: true`) | Yes |
 | `tf_output` | Read output values from state | No |
 | `tf_state` | List, show, move, or remove state entries | Partial |
 | `tf_workspace` | List, show, select, or create workspaces | No |
+| `tf_preflight` | Check provider CLI authentication before running | No |
+| `tf_drift` | Detect resources changed outside Terraform | No |
+| `tf_resource` | Import, taint, untaint, or refresh resources | Yes |
+
+### Plan risk & cost summary
+
+Every plan (and every apply preview) is analyzed via `terraform show -json` and
+annotated with a structured summary — destroyed resources are called out, and
+always-on resources that commonly cause bill shock are flagged with rough
+monthly costs:
+
+```
+── Plan Summary ──
++ 3 create, ~ 1 update, - 0 destroy, ± 0 replace
+
+💸 EXPENSIVE — always-on resources being created:
+   ⚠ aws_nat_gateway.main (~$32/month + data processing if left running)
+   Remember to tf_destroy when you're done experimenting.
+```
+
+Cost-flagged resource types include NAT gateways, load balancers, EKS/AKS/GKE
+control planes, RDS/Cloud SQL instances, ElastiCache, Redshift, MSK, and
+Azure Firewall (~$900/month!).
+
+### Drift detection
+
+`tf_drift` runs a refresh-only plan and reports resources that were changed
+outside Terraform (e.g. manually in the cloud console), with the changed
+attribute names and remediation options.
+
+### Audit logging
+
+Set `AUDIT_LOG_PATH` to a file path and every tool call is appended as a JSON
+line with timestamp, tool name, outcome, and duration. Variable **values** are
+always redacted (`db_password=<redacted>`) — only names are logged.
 
 ### Confirmation flow
 
@@ -152,9 +187,13 @@ tests/
 
 - [ ] Terraform Cloud / Enterprise API support (Phase 2)
 - [ ] OpenTelemetry tracing
-- [ ] `terraform show` for human-readable state views
-- [ ] SSE / HTTP transport for remote deployments
+- [ ] SSE / streamable HTTP transport for remote deployments
 - [ ] Docker image on GitHub Container Registry
+- [x] Plan risk & cost analysis
+- [x] Drift detection
+- [x] Import / taint / untaint / refresh
+- [x] Audit logging
+- [x] CI (build, test matrix, e2e against real terraform)
 
 ## Contributing
 

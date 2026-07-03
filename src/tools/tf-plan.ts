@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { unlinkSync, existsSync } from "node:fs";
 import {
   WorkdirParam,
   WorkspaceParam,
@@ -9,6 +12,7 @@ import {
 import { runTerraform, withWorkspace } from "../utils/terraform-runner.js";
 import { buildVarArgs, buildVarFileArgs } from "../security/tf-flags.js";
 import { checkProviderAuth, formatAuthError } from "../utils/provider-auth.js";
+import { analyzePlanFile } from "../utils/plan-analyzer.js";
 
 export const tfPlanSchema = {
   name: "tf_plan",
@@ -53,25 +57,33 @@ export async function tfPlan(input: z.infer<typeof InputSchema>) {
       ...(input.target ? ["-target", input.target] : []),
     ];
 
-    if (input.savePlanFile) {
-      // Save binary plan for later exact apply
-      const args = [...baseArgs, "-out", input.savePlanFile];
+    // Always plan to a file so we can run `show -json` for the risk/cost
+    // summary. Temp files are consumed within this call and then deleted;
+    // user-specified savePlanFile persists for tf_apply.
+    const planFile = input.savePlanFile ?? join(tmpdir(), `tfplan-${Date.now()}.bin`);
+    const isTemp = !input.savePlanFile;
+
+    try {
+      const args = [...baseArgs, "-out", planFile];
       const { stdout } = runTerraform({ workdir: input.workdir, args });
       const text = stdout || "No changes. Infrastructure is up-to-date.";
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: `${text}\n\nPlan saved to: ${input.savePlanFile}\nPass this path to tf_apply as planFile to apply exactly these changes.`,
-          },
-        ],
-      };
-    }
+      const summary = analyzePlanFile(input.workdir, planFile);
 
-    // No plan file — just show the human-readable diff
-    const { stdout } = runTerraform({ workdir: input.workdir, args: baseArgs });
-    return {
-      content: [{ type: "text" as const, text: stdout || "No changes. Infrastructure is up-to-date." }],
-    };
+      const parts = [text];
+      if (summary) parts.push("", summary);
+      if (!isTemp) {
+        parts.push(
+          "",
+          `Plan saved to: ${planFile}`,
+          "Pass this path to tf_apply as planFile to apply exactly these changes."
+        );
+      }
+
+      return { content: [{ type: "text" as const, text: parts.join("\n") }] };
+    } finally {
+      if (isTemp && existsSync(planFile)) {
+        try { unlinkSync(planFile); } catch { /* best-effort cleanup */ }
+      }
+    }
   });
 }
