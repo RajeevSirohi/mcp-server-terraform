@@ -117,6 +117,60 @@ Add to your Claude Desktop config file:
 
 Restart Claude Desktop. You should see a hammer icon indicating tools are available.
 
+## Usage
+
+Once connected, just talk to Claude about your Terraform workspaces in plain language. Some examples:
+
+### First time in a new workspace
+
+> "Initialize the terraform config in `C:\infra\staging` and check if I'm logged into the right cloud accounts"
+
+Claude runs `tf_init`, then `tf_preflight` — if you're not authenticated it tells you exactly which command to run (`az login`, `aws configure`, ...).
+
+### The everyday plan → review → apply loop
+
+> "Plan the changes in `C:\infra\staging` and explain what will change"
+
+You get the plan diff plus a summary: how many resources created/updated/destroyed, anything destructive called out explicitly, and cost warnings for expensive always-on resources.
+
+> "Looks good, apply it"
+
+Claude shows the plan preview one more time and asks for your confirmation — nothing is applied until you say yes. This two-step gate is built into the server itself, not just the prompt, so Claude *cannot* skip it.
+
+### Checking on your infrastructure
+
+> "Did anyone change anything outside terraform in the prod workspace?"
+
+`tf_drift` compares state against reality and reports what was modified in the console, with options to accept or revert.
+
+> "Show me all the outputs" · "List everything in state" · "What workspaces exist?"
+
+### Learning / experimenting (e.g. cert prep)
+
+> "Apply the VPC lab in `C:\labs\vpc`, and when I say 'done' destroy everything"
+
+The cost flags are your friend here — if a lab creates a NAT gateway or EKS cluster, the plan summary warns you what it costs per month if forgotten:
+
+```
+💸 EXPENSIVE — always-on resources being created:
+   ⚠ aws_nat_gateway.main (~$32/month + data processing if left running)
+   Remember to tf_destroy when you're done experimenting.
+```
+
+### Fixing things
+
+> "terraform plan is failing in `C:\infra\staging` — diagnose it"
+
+The `/tf-diagnose` prompt walks Claude through validate → providers → plan → state → outputs systematically. There's also `/tf-login` for step-by-step authentication setup per provider.
+
+> "Import the S3 bucket `my-legacy-bucket` into state as `aws_s3_bucket.legacy`"
+
+> "Taint the web server so it gets recreated on the next apply"
+
+### Recommended setup for shared or cautious environments
+
+Run with `ALLOW_ONLY_NON_DESTRUCTIVE_TOOLS=true` (see Safety modes below) so apply/destroy are unavailable entirely, and set `AUDIT_LOG_PATH` so every operation is logged.
+
 ## Safety modes
 
 Control which tools are available via environment variables:
