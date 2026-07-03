@@ -5,7 +5,7 @@ Contributions are welcome. Here's how to get started.
 ## Setup
 
 ```bash
-git clone https://github.com/your-username/mcp-server-terraform.git
+git clone https://github.com/RajeevSirohi/mcp-server-terraform.git
 cd mcp-server-terraform
 npm install
 npm run build

@@ -1,5 +1,8 @@
 # mcp-server-terraform
 
+[![CI](https://github.com/RajeevSirohi/mcp-server-terraform/actions/workflows/ci.yml/badge.svg)](https://github.com/RajeevSirohi/mcp-server-terraform/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets Claude manage Terraform infrastructure through natural language.
 
 > Run plans, apply changes, inspect state, and diagnose failures — all from a Claude conversation.
@@ -88,7 +91,7 @@ The server exposes a `/tf-diagnose` prompt that guides Claude through a systemat
 ## Installation
 
 ```bash
-git clone https://github.com/your-username/mcp-server-terraform.git
+git clone https://github.com/RajeevSirohi/mcp-server-terraform.git
 cd mcp-server-terraform
 npm install
 npm run build
