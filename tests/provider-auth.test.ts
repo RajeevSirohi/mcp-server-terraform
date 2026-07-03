@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -19,10 +19,15 @@ const mockSpawn = vi.mocked(spawnSync);
 let testDir: string;
 
 beforeEach(() => {
-  testDir = join(tmpdir(), `tf-test-${Date.now()}`);
-  mkdirSync(testDir, { recursive: true });
+  // mkdtempSync guarantees a unique directory — Date.now() collided when two
+  // tests ran within the same millisecond on fast CI runners
+  testDir = mkdtempSync(join(tmpdir(), "tf-test-"));
   mockSpawn.mockReset();
   mockSpawn.mockReturnValue({ status: 1 } as any);
+});
+
+afterEach(() => {
+  rmSync(testDir, { recursive: true, force: true });
 });
 
 describe("detectProviders", () => {
