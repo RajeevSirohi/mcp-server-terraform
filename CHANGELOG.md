@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-07-03
 
 ### Added
 - **Plan risk & cost summary** — every plan and apply preview is analyzed via

@@ -1,6 +1,7 @@
 # mcp-server-terraform
 
 [![CI](https://github.com/RajeevSirohi/mcp-server-terraform/actions/workflows/ci.yml/badge.svg)](https://github.com/RajeevSirohi/mcp-server-terraform/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/%40rajsir%2Fmcp-server-terraform)](https://www.npmjs.com/package/@rajsir/mcp-server-terraform)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets Claude manage Terraform infrastructure through natural language.
@@ -90,6 +91,14 @@ The server exposes a `/tf-diagnose` prompt that guides Claude through a systemat
 
 ## Installation
 
+No install needed — run it straight from npm:
+
+```bash
+npx @rajsir/mcp-server-terraform
+```
+
+Or, for development, from source:
+
 ```bash
 git clone https://github.com/RajeevSirohi/mcp-server-terraform.git
 cd mcp-server-terraform
@@ -108,12 +117,14 @@ Add to your Claude Desktop config file:
 {
   "mcpServers": {
     "terraform": {
-      "command": "node",
-      "args": ["/absolute/path/to/mcp-server-terraform/dist/index.js"]
+      "command": "npx",
+      "args": ["-y", "@rajsir/mcp-server-terraform"]
     }
   }
 }
 ```
+
+(If running from source instead, use `"command": "node"` with `"args": ["/absolute/path/to/dist/index.js"]`.)
 
 Restart Claude Desktop. You should see a hammer icon indicating tools are available.
 

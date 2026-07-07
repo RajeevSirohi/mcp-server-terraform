@@ -1,6 +1,6 @@
 {
-  "name": "mcp-server-terraform",
-  "version": "0.1.0",
+  "name": "@rajsir/mcp-server-terraform",
+  "version": "0.2.0",
   "description": "MCP server for managing Terraform infrastructure via Claude",
   "type": "module",
   "main": "dist/index.js",
@@ -42,9 +42,10 @@
   "engines": {
     "node": ">=18.0.0"
   },
+  "mcpName": "io.github.RajeevSirohi/mcp-server-terraform",
   "repository": {
     "type": "git",
-    "url": "https://github.com/RajeevSirohi/mcp-server-terraform.git"
+    "url": "git+https://github.com/RajeevSirohi/mcp-server-terraform.git"
   },
   "bugs": {
     "url": "https://github.com/RajeevSirohi/mcp-server-terraform/issues"
