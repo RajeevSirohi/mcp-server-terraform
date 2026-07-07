@@ -1,0 +1,41 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.RajeevSirohi/mcp-server-terraform",
+  "description": "Safety-first Terraform MCP server: plan/apply/destroy with confirmation gates, plan risk & cost analysis, drift detection, and provider auth pre-flight",
+  "repository": {
+    "url": "https://github.com/RajeevSirohi/mcp-server-terraform",
+    "source": "github"
+  },
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@rajsir/mcp-server-terraform",
+      "version": "0.2.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "ALLOW_ONLY_READONLY_TOOLS",
+          "description": "Set to 'true' to expose only validate/plan/output/preflight/drift tools",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "ALLOW_ONLY_NON_DESTRUCTIVE_TOOLS",
+          "description": "Set to 'true' to block apply/destroy/state-mutation tools",
+          "isRequired": false,
+          "format": "string"
+        },
+        {
+          "name": "AUDIT_LOG_PATH",
+          "description": "File path for JSON-lines audit logging of all tool calls (var values redacted)",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
